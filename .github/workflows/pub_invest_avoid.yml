@@ -40,7 +40,8 @@ env:
 
 jobs:
   invest-avoid:    # 🛡 公开仓安全红线：仅主人可手动派发；无 Secrets、无 self-hosted、无 PR 触发
-    if: github.actor == 'ah-quant999'
+    # 🔴 公开仓缺 5 个私有输入源，已回退私有仓原链（防失真产出）
+    if: false
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
