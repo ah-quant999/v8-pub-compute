@@ -1,0 +1,43 @@
+name: "🌍 v8 实时风险温度计(公开仓·免费无限分钟)"
+# 自产 raw_data/risk_gauge.json → 封装 data/RISK_GAUGE.js；零 Secrets、零隐私。
+on:
+  schedule:
+    - cron: '*/30 0-8 * * 1-5'
+    - cron: '0 11-14 * * 1-5'
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: pub-risk-gauge
+  cancel-in-progress: false
+env:
+  TZ: Asia/Shanghai
+jobs:
+  fetch:
+    if: github.actor == 'ah-quant999'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 1
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: 抓取全球宏观风险指标
+        run: python fetch_risk_gauge.py
+      - name: 封装 RISK_GAUGE.js 与缓存戳
+        run: python pub_cache_buster.py
+      - name: 推送
+        run: |
+          git config user.name "v8-pub-bot"
+          git config user.email "v8-pub-bot@users.noreply.github.com"
+          git add raw_data/risk_gauge.json data/RISK_GAUGE.js data/PUB_CACHE_BUSTERS.json index.html
+          if git diff --cached --quiet; then echo "无变化"; exit 0; fi
+          git commit -q -m "pub(risk): 风险温度计 $(TZ=Asia/Shanghai date '+%F %H:%M')"
+          for i in 1 2 3; do
+            git pull --rebase --autostash -q origin main && git push -q origin main && { echo "✅ 已推送"; exit 0; }
+            sleep 4
+          done
+          echo "推送失败"; exit 1
